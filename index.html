@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TYPE ARENA — Cross-Play 1v1 Battle & 5P Race</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <!-- Corner Party Popper Canvas Overlay -->
+  <canvas id="popperCanvas" class="popper-canvas hidden"></canvas>
+
+  <!-- Corner Winner Callout Badge -->
+  <div id="cornerWinnerBadge" class="corner-winner-badge hidden">
+    <span class="popper-icon">🎉</span>
+    <div>
+      <div class="corner-label">WINNER</div>
+      <div id="cornerWinnerName" class="corner-name">Player</div>
+    </div>
+  </div>
+
+  <!-- Live Quick Reaction Toast -->
+  <div id="quickChatToast" class="quick-chat-toast hidden"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="logo">TYPE<span>ARENA</span></div>
+      <div class="top-right">
+        <div class="win-pill" id="myWinsBadge">WINS: 0</div>
+        <button id="soundToggleBtn" class="mini-btn" type="button">SFX: ON</button>
+        <div class="net-badge" id="netStatus">OFFLINE / READY</div>
+      </div>
+    </header>
+
+    <!-- LOBBY VIEW -->
+    <section id="lobbyView" class="panel">
+      <h1>CROSS-PLAY TYPING ARENA</h1>
+      <p class="sub">1v1 Tactical Word Battle or up to 5-Player Speed Race across any phone or PC.</p>
+
+      <div class="field-row name-row">
+        <div class="field-group">
+          <label for="playerNameInput">Your Saved Nickname</label>
+          <input id="playerNameInput" type="text" maxlength="16" placeholder="Enter your nickname" />
+        </div>
+        <button id="resetStatsBtn" class="ghost-btn small-btn" type="button" title="Reset saved wins">RESET WINS</button>
+      </div>
+
+      <div class="lobby-grid">
+        <!-- Host Card -->
+        <div class="card">
+          <h2>HOST ROOM</h2>
+          <label>Select Game Mode</label>
+          <div class="mode-toggle" id="modeToggle">
+            <button type="button" class="mode-btn active" data-mode="race">RACE (Max 5P)</button>
+            <button type="button" class="mode-btn" data-mode="battle">BATTLE (1v1)</button>
+          </div>
+
+          <label>Text Pack / Custom Paragraph</label>
+          <select id="packSelect">
+            <option value="standard">Standard Sentences</option>
+            <option value="code">Developer / Code Terms</option>
+            <option value="sprint">Rapid Short Words</option>
+            <option value="custom">Custom Paragraph (Write / Paste Below)</option>
+          </select>
+
+          <div id="customBoxWrap" class="custom-wrap hidden">
+            <textarea
+              id="customTextInput"
+              rows="4"
+              maxlength="1000"
+              placeholder="Write or paste any custom paragraph, story, study notes, or code snippet here..."
+            ></textarea>
+            <div class="custom-meta">
+              <span id="customCharCount">0 / 1000 chars</span>
+              <button id="fillSampleCustomBtn" class="mini-btn" type="button">PASTE SAMPLE</button>
+            </div>
+          </div>
+
+          <button id="hostBtn" class="primary-btn" type="button">CREATE ROOM</button>
+        </div>
+
+        <!-- Join & Solo Card -->
+        <div class="card">
+          <h2>JOIN ROOM</h2>
+          <label>Enter Host Room Code</label>
+          <input id="roomCodeInput" type="text" maxlength="12" placeholder="e.g. TA-4821" />
+          <button id="joinBtn" class="secondary-btn" type="button">JOIN MATCH</button>
+          <p id="joinStatusMsg" class="join-hint">Works across laptop Wi-Fi and mobile 4G/5G.</p>
+
+          <hr />
+
+          <h2>SOLO AI PRACTICE</h2>
+          <label for="aiDifficultySelect">AI Difficulty Level</label>
+          <select id="aiDifficultySelect">
+            <option value="easy">Easy (~28 WPM Bot)</option>
+            <option value="medium" selected>Medium (~45 WPM Bot)</option>
+            <option value="hard">Hard (~68 WPM Bot + Powers)</option>
+            <option value="boss">BOSS (~92 WPM Bot + Shields & Glitches)</option>
+          </select>
+          <button id="soloBtn" class="ghost-btn" type="button">START SOLO VS AI</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- WAITING ROOM VIEW -->
+    <section id="waitingView" class="panel hidden">
+      <div class="room-header">
+        <div>
+          <span class="tag" id="roomModeTag">RACE MODE (MAX 5)</span>
+          <h2>ROOM CODE: <strong id="displayRoomCode">----</strong></h2>
+        </div>
+        <div class="room-copy-btns">
+          <button id="copyCodeBtn" class="mini-btn" type="button">COPY CODE</button>
+          <button id="copyLinkBtn" class="mini-btn" type="button">COPY LINK</button>
+        </div>
+      </div>
+
+      <div class="player-list" id="waitingPlayerList"></div>
+
+      <!-- Quick Chat Reactions in Waiting Room -->
+      <div class="quick-chat-bar" data-chat-context="waiting">
+        <span class="chat-label">QUICK CHAT:</span>
+        <button type="button" class="chat-chip" data-msg="GG!">GG!</button>
+        <button type="button" class="chat-chip" data-msg="Rematch?">Rematch?</button>
+        <button type="button" class="chat-chip" data-msg="Too Fast!">Too Fast!</button>
+        <button type="button" class="chat-chip" data-msg="🔥">🔥</button>
+      </div>
+
+      <div class="waiting-actions">
+        <button id="startMatchBtn" class="primary-btn hidden" type="button">START MATCH</button>
+        <p id="guestWaitText" class="sub">Waiting for host to start the match...</p>
+        <button id="leaveLobbyBtn" class="ghost-btn" type="button">LEAVE</button>
+      </div>
+    </section>
+
+    <!-- ACTIVE ARENA VIEW -->
+    <section id="arenaView" class="panel hidden">
+      <!-- Floating Hit & Streak Popups Layer -->
+      <div id="floatingPopupLayer" class="floating-popup-layer"></div>
+
+      <!-- Synchronized Countdown Overlay -->
+      <div id="countdownOverlay" class="countdown-overlay hidden">
+        <div id="countdownNumber">3</div>
+      </div>
+
+      <div class="arena-top">
+        <div class="stat">MODE <strong id="activeModeLabel">RACE</strong></div>
+        <div class="stat">WPM <strong id="wpmLabel">0</strong></div>
+        <div class="stat">ACCURACY <strong id="accLabel">100%</strong></div>
+        <div class="stat" id="streakStat">STREAK <strong id="streakLabel">0</strong></div>
+      </div>
+
+      <!-- Visual Race Lanes / 1v1 Health Bars -->
+      <div id="scoreboardTrack" class="tracks-box"></div>
+
+      <!-- Battle Powerups -->
+      <div id="battlePowers" class="powers-bar hidden">
+        <button id="powerGlitchBtn" class="power-btn" type="button" disabled>
+          GLITCH ENEMY (15 Streak)
+        </button>
+        <button id="powerShieldBtn" class="power-btn" type="button" disabled>
+          SHIELD (10 Streak)
+        </button>
+        <span id="battleEventLog" class="event-log">Type fast to deal damage!</span>
+      </div>
+
+      <!-- Prompt Box -->
+      <div class="prompt-box" id="promptDisplay"></div>
+
+      <!-- Mobile & Desktop Friendly Input -->
+      <input
+        id="typingInput"
+        type="text"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+        inputmode="text"
+        placeholder="Wait for countdown..."
+      />
+
+      <!-- Quick Chat Reactions in Arena -->
+      <div class="quick-chat-bar" data-chat-context="arena">
+        <span class="chat-label">QUICK CHAT:</span>
+        <button type="button" class="chat-chip" data-msg="GG!">GG!</button>
+        <button type="button" class="chat-chip" data-msg="Rematch?">Rematch?</button>
+        <button type="button" class="chat-chip" data-msg="Too Fast!">Too Fast!</button>
+        <button type="button" class="chat-chip" data-msg="🔥">🔥</button>
+      </div>
+
+      <!-- Results Footer -->
+      <div id="resultsBox" class="results-box hidden">
+        <div class="trophy-icon">🎊 🏆 🎊</div>
+        <h2 id="winnerBanner">MATCH FINISHED!</h2>
+        <p id="winnerSubStats" class="win-sub"></p>
+        <div id="standingsBoard" class="standings-board"></div>
+
+        <!-- Quick Chat Reactions on Results -->
+        <div class="quick-chat-bar centered-chat" data-chat-context="results">
+          <span class="chat-label">REACT:</span>
+          <button type="button" class="chat-chip" data-msg="GG!">GG!</button>
+          <button type="button" class="chat-chip" data-msg="Rematch?">Rematch?</button>
+          <button type="button" class="chat-chip" data-msg="Too Fast!">Too Fast!</button>
+          <button type="button" class="chat-chip" data-msg="🔥">🔥</button>
+        </div>
+
+        <div class="result-actions">
+          <button id="rematchBtn" class="primary-btn hidden" type="button">PLAY AGAIN (HOST)</button>
+          <button id="exitArenaBtn" class="ghost-btn" type="button">BACK TO LOBBY</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
